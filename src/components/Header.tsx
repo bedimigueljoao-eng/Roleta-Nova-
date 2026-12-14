@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, TrendingUp, DollarSign, Volume2, VolumeX, Settings, RefreshCw, BarChart3, Brain, PlayCircle, History, Calculator } from 'lucide-react';
+import { Shield, TrendingUp, DollarSign, Volume2, VolumeX, Settings, RefreshCw, BarChart3, Brain, PlayCircle, History, Calculator, Smartphone } from 'lucide-react';
 import { BankrollState } from '../types';
 
 interface HeaderProps {
@@ -76,6 +76,18 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Navigation Tabs */}
       <div className="bg-slate-950/60 border-t border-slate-800/80 px-4">
         <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto py-2 scrollbar-none">
+          <button
+            onClick={() => setActiveTab('access')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${
+              activeTab === 'access'
+                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-lg shadow-emerald-500/10'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            }`}
+          >
+            <Smartphone className="w-4 h-4" />
+            <span>Acesso & App Android</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('hybrid')}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${

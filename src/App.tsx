@@ -11,10 +11,11 @@ import { BiasDetectionView } from './components/BiasDetectionView';
 import { WheelIntelligenceView } from './components/WheelIntelligenceView';
 import { ProbabilityEngineView } from './components/ProbabilityEngineView';
 import { HybridIntelligenceView } from './components/HybridIntelligenceView';
+import { AccessAppView } from './components/AccessAppView';
 import { RouletteAnalysis, BankrollState, HistoryRecord } from './types';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<string>('hybrid');
+  const [activeTab, setActiveTab] = useState<string>('access');
   const [numbers, setNumbers] = useState<number[]>([]);
   const [analysis, setAnalysis] = useState<RouletteAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -103,6 +104,10 @@ export default function App() {
       />
 
       <main className="flex-1 pb-16">
+        {activeTab === 'access' && (
+          <AccessAppView />
+        )}
+
         {activeTab === 'hybrid' && (
           <HybridIntelligenceView numbers={numbers} />
         )}
