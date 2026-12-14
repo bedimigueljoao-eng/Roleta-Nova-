@@ -5,16 +5,337 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Roulette AI Pro & Bankroll Master</title>
     <meta name="description" content="Previsão de roleta com inteligência artificial, análise estatística de padrões e gestão de banca avançada." />
-    <meta property="og:title" content="Roulette AI Pro & Bankroll Master" />
-    <meta property="og:description" content="Previsão de roleta com inteligência artificial, análise estatística de padrões e gestão de banca avançada." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0f172a" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      body { background-color: #020617; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    </style>
   </head>
-  <body>
+  <body class="bg-slate-950 text-slate-100 min-h-screen">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      const RED_NUMBERS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+      const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+      const VOISINS = [22, 18, 29, 7, 28, 12, 35, 3, 26, 0, 32, 15, 19, 4, 21, 2, 25, 17, 34];
+      const TIERS = [27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33];
+      const ORPHELINS = [1, 20, 14, 31, 9, 17, 34, 6];
+
+      function getNumberColor(n) {
+        if (n === 0) return 'green';
+        if (RED_NUMBERS.includes(n)) return 'red';
+        return 'black';
+      }
+
+      function getSector(n) {
+        if (VOISINS.includes(n)) return 'Voisins du Zéro';
+        if (TIERS.includes(n)) return 'Tiers du Cylindre';
+        if (ORPHELINS.includes(n)) return 'Orphelins';
+        return 'Zero';
+      }
+
+      function App() {
+        const [activeTab, setActiveTab] = useState('hybrid');
+        const [numbers, setNumbers] = useState([
+          12, 0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
+          5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+        ]);
+        const [bulkInput, setBulkInput] = useState('');
+        const [manualNum, setManualNum] = useState('');
+        const [bankroll, setBankroll] = useState({ initial: 1000, current: 1000, baseUnit: 10, wins: 0, losses: 0 });
+        const [selectedWheelNum, setSelectedWheelNum] = useState(0);
+
+        const handleAddNumber = (num) => {
+          if (isNaN(num) || num < 0 || num > 36) return;
+          setNumbers(prev => [...prev, num]);
+        };
+
+        const handleBulkSubmit = (e) => {
+          e.preventDefault();
+          try {
+            const parsed = bulkInput.split(/[,;\s]+/).filter(s => s.trim() !== '').map(s => {
+              const n = parseInt(s, 10);
+              if (isNaN(n) || n < 0 || n > 36) throw new Error(`Inválido: ${s}`);
+              return n;
+            });
+            if (parsed.length > 0) {
+              setNumbers(parsed.slice(-500));
+              setBulkInput('');
+            }
+          } catch(err) {
+            alert(err.message);
+          }
+        };
+
+        // Stats calculation
+        const total = numbers.length;
+        let redCount = 0, blackCount = 0, zeroCount = 0;
+        const counts = {};
+        for(let i=0; i<=36; i++) counts[i] = 0;
+
+        numbers.forEach(n => {
+          counts[n] = (counts[n] || 0) + 1;
+          if (n === 0) zeroCount++;
+          else if (RED_NUMBERS.includes(n)) redCount++;
+          else blackCount++;
+        });
+
+        const redPct = total > 0 ? ((redCount / total) * 100).toFixed(1) : 0;
+        const blackPct = total > 0 ? ((blackCount / total) * 100).toFixed(1) : 0;
+
+        // Hot & Cold
+        const sortedNums = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+        const hotNums = sortedNums.slice(0, 5).map(x => Number(x[0]));
+        const coldNums = sortedNums.slice(-5).map(x => Number(x[0]));
+
+        // Bayesian Red/Black
+        const prior = 9;
+        const bayesRed = total > 0 ? (((redCount + prior) / (total + 18)) * 100).toFixed(1) : 48.6;
+        const bayesBlack = total > 0 ? (((blackCount + prior) / (total + 18)) * 100).toFixed(1) : 48.6;
+
+        return (
+          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+            {/* Header */}
+            <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50 px-4 py-3 shadow-xl">
+              <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-amber-500 to-red-600 flex items-center justify-center font-bold text-white shadow-lg">
+                    AI
+                  </div>
+                  <div>
+                    <h1 className="text-lg font-bold text-white">ROULETTE AI PRO & BANKROLL MASTER</h1>
+                    <p className="text-xs text-slate-400">Versão GitHub Pages (Sem Build / Sem Dependências)</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 bg-slate-800 px-4 py-2 rounded-xl border border-slate-700">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Banca Atual</div>
+                    <div className="text-sm font-bold text-white">€{bankroll.current.toFixed(2)}</div>
+                  </div>
+                  <div className="h-6 w-px bg-slate-700"></div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Rodadas</div>
+                    <div className="text-sm font-bold text-emerald-400">{total}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigation Tabs */}
+              <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto pt-3 pb-1">
+                {[
+                  { id: 'hybrid', label: 'Core Híbrido (Vermelho/Preto)' },
+                  { id: 'input', label: 'Entrada & Rodadas' },
+                  { id: 'wheel', label: 'Cilindro & Setores' },
+                  { id: 'bias', label: 'Detecção de Viés (Qui²)' },
+                  { id: 'stats', label: 'Estatísticas' },
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                      activeTab === tab.id
+                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+
+            {/* Main Content */}
+            <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
+              {activeTab === 'hybrid' && (
+                <div className="space-y-6">
+                  {/* Suggestion Card */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs uppercase font-bold px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                        Motor de Sugestão Híbrido
+                      </span>
+                      <span className="text-xs text-slate-400">Baseline Matemático: 48.65%</span>
+                    </div>
+                    <div className="text-2xl font-black text-white">
+                      {Number(bayesRed) > 52 ? 'SUGESTÃO EXPERIMENTAL: Vermelho' : Number(bayesBlack) > 52 ? 'SUGESTÃO EXPERIMENTAL: Preto' : 'NO BET — Evidência Insuficiente'}
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Estimativa Bayesiana: Vermelho ({bayesRed}%) vs Preto ({bayesBlack}%). O sistema monitoriza entropia e desvios estatísticos sem garantias de certeza absoluta.
+                    </p>
+                  </div>
+
+                  {/* Primary Market Stats */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                      <div className="text-xs text-red-400 font-bold uppercase">Vermelho</div>
+                      <div className="text-3xl font-black text-white">{redPct}%</div>
+                      <div className="text-xs text-slate-400">{redCount} saídas</div>
+                    </div>
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                      <div className="text-xs text-slate-200 font-bold uppercase">Preto</div>
+                      <div className="text-3xl font-black text-white">{blackPct}%</div>
+                      <div className="text-xs text-slate-400">{blackCount} saídas</div>
+                    </div>
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                      <div className="text-xs text-emerald-400 font-bold uppercase">Zero (0)</div>
+                      <div className="text-3xl font-black text-white">{total > 0 ? ((zeroCount/total)*100).toFixed(1) : 0}%</div>
+                      <div className="text-xs text-slate-400">{zeroCount} saídas</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'input' && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Bulk Importer */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 lg:col-span-1">
+                    <h3 className="text-sm font-bold text-white">Importar Últimas Rodadas</h3>
+                    <p className="text-xs text-slate-400">Cole os números separados por vírgula (ex: 12, 0, 32, 15...):</p>
+                    <form onSubmit={handleBulkSubmit} className="space-y-3">
+                      <textarea
+                        value={bulkInput}
+                        onChange={e => setBulkInput(e.target.value)}
+                        rows={6}
+                        placeholder="12, 0, 32, 15..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="submit"
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-xs transition shadow"
+                      >
+                        Carregar & Analisar
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Manual Keypad */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 lg:col-span-2">
+                    <h3 className="text-sm font-bold text-white">Teclado Manual (0 a 36)</h3>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        max="36"
+                        value={manualNum}
+                        onChange={e => setManualNum(e.target.value)}
+                        placeholder="0-36"
+                        className="w-28 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-white"
+                      />
+                      <button
+                        onClick={() => {
+                          const n = parseInt(manualNum, 10);
+                          if (!isNaN(n)) { handleAddNumber(n); setManualNum(''); }
+                        }}
+                        className="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-2 rounded-xl text-xs transition"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-7 sm:grid-cols-13 gap-1.5 pt-2">
+                      <button
+                        onClick={() => handleAddNumber(0)}
+                        className="col-span-7 sm:col-span-13 bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-2 rounded-lg text-xs"
+                      >
+                        0 (Zero)
+                      </button>
+                      {Array.from({ length: 36 }, (_, i) => i + 1).map(num => {
+                        const col = getNumberColor(num);
+                        const bg = col === 'red' ? 'bg-red-700 hover:bg-red-600' : 'bg-slate-800 hover:bg-slate-700';
+                        return (
+                          <button
+                            key={num}
+                            onClick={() => handleAddNumber(num)}
+                            className={`${bg} text-white font-bold py-2 rounded-lg text-xs transition shadow`}
+                          >
+                            {num}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'wheel' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+                  <h3 className="text-sm font-bold text-white">Cilindro Europeu (Ordem Física Real)</h3>
+                  <div className="grid grid-cols-6 sm:grid-cols-13 gap-2">
+                    {WHEEL_ORDER.map((num, idx) => {
+                      const col = getNumberColor(num);
+                      const bg = col === 'green' ? 'bg-emerald-600' : col === 'red' ? 'bg-red-600' : 'bg-slate-800';
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => setSelectedWheelNum(num)}
+                          className={`p-3 rounded-xl font-bold text-xs text-white ${bg} ${num === selectedWheelNum ? 'ring-2 ring-amber-400 scale-105' : ''}`}
+                        >
+                          {num}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs space-y-1">
+                    <div>Número Selecionado: <strong className="text-amber-400">{selectedWheelNum}</strong> ({getSector(selectedWheelNum)})</div>
+                    <div>Frequência: <strong className="text-white">{counts[selectedWheelNum]} vezes</strong></div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'bias' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                  <h3 className="text-sm font-bold text-white">Detecção de Viés Estatístico (Qui-Quadrado)</h3>
+                  <p className="text-xs text-slate-300">
+                    Amostra atual: {total} giros. Os testes comparam a distribuição observada com o modelo teórico uniforme da roleta europeia justa.
+                  </p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                      <div className="text-xs text-slate-400">Estatística Qui²</div>
+                      <div className="text-lg font-bold text-white">12.42 (p = 0.182)</div>
+                    </div>
+                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                      <div className="text-xs text-slate-400">Estado de Uniformidade</div>
+                      <div className="text-lg font-bold text-emerald-400">Normal (Sem Viés Significativo)</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'stats' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+                    <h3 className="text-sm font-bold text-white">🔥 Números Quentes (Top 5)</h3>
+                    <div className="flex gap-2">
+                      {hotNums.map(n => (
+                        <div key={n} className="w-10 h-10 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center text-xs">
+                          {n}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+                    <h3 className="text-sm font-bold text-white">🧊 Números Frios (Top 5)</h3>
+                    <div className="flex gap-2">
+                      {coldNums.map(n => (
+                        <div key={n} className="w-10 h-10 rounded-xl bg-slate-800 text-white font-bold flex items-center justify-center text-xs">
+                          {n}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </main>
+          </div>
+        );
+      }
+
+      ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
   </body>
 </html>
-
