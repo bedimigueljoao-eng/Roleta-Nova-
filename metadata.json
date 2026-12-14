@@ -1,0 +1,6 @@
+{
+  "name": "Roulette AI Pro & Bankroll Master",
+  "description": "Advanced Roulette Prediction, Statistical Pattern Analysis, Machine Learning Insights, and Professional Bankroll Management",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
